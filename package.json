@@ -1,0 +1,25 @@
+{
+  "name": "freshboot-action",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open your build on brand new computers and phones with your own Freshboot server.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "esbuild src/index.ts --bundle --platform=node --target=node24 --format=esm --charset=utf8 --outfile=dist/index.js",
+    "check-dist": "node scripts/check-dist.mjs",
+    "type-check": "tsc",
+    "test": "node --test \"test/*.test.ts\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}

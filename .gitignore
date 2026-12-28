@@ -1,6 +1,6 @@
 # Dependencies and build output
 node_modules/
-dist/
+# dist/ is committed, it is what runs
 coverage/
 
 # Editors and OS

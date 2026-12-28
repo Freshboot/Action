@@ -1,0 +1,63 @@
+name: Freshboot
+description: Open your build on brand new computers and phones with your own Freshboot server
+author: LukeGus
+branding:
+  icon: power
+  color: blue
+inputs:
+  url:
+    description: Address of your Freshboot server
+    required: true
+  token:
+    description: API key of your server, from a secret
+    required: true
+  files:
+    description: Files of the build, as paths or patterns, separated by commas or lines
+    required: true
+  systems:
+    description: Systems to open, like windows-11, debian-13
+    required: true
+  mode:
+    description: link makes a link that opens fresh machines when clicked, test also opens them now and fails when the app does not open
+    default: link
+  app:
+    description: Name of the app on the server. Empty takes the name of the repository
+  version:
+    description: Version of the build. Empty takes the pull request or tag and the commit
+  network:
+    description: internet, or off for machines without any network
+    default: internet
+  record:
+    description: Record the screen of each machine of a test
+    default: "false"
+  keep:
+    description: Minutes. In link mode how long a machine lives (60). In test mode how long machines stay open after the result (0 closes them)
+  timeout:
+    description: Minutes a test may take
+    default: "20"
+  comment:
+    description: on writes one comment on the pull request and keeps it up to date
+    default: "on"
+  anyone:
+    description: Let people without an account open the link. The server must allow it
+    default: "false"
+  link-days:
+    description: Days the link works, at most what the server allows
+    default: "14"
+  github-token:
+    description: Token for the comment, needs pull-requests write
+    default: ${{ github.token }}
+outputs:
+  build-id:
+    description: Id of the build on the server
+  share-url:
+    description: Link that opens clean machines with the build
+  test-url:
+    description: Page of the test, only in test mode
+  outcome:
+    description: Result of the test, like opened or not_opened, only in test mode
+  results:
+    description: JSON with the outcome, message and screenshot links of each system, only in test mode
+runs:
+  using: node24
+  main: dist/index.js
