@@ -1,0 +1,226 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+          package-manager-cache: false
+
+      - run: npm ci --ignore-scripts
+      - run: npm run type-check
+      - run: npm run format:check
+      - name: Check that dist is built from src
+        run: npm run check-dist
+
+  unit:
+    name: Tests on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            runner: ubuntu-24.04
+          - name: macOS
+            runner: macos-26-intel
+          - name: Windows
+            runner: windows-2025
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: ".nvmrc"
+          package-manager-cache: false
+
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
+  # The action itself against a real server with the fake host, on the job's own
+  # runner. Only Linux writes the comment, so the three don't take turns at it.
+  action:
+    name: Action on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux
+            runner: ubuntu-24.04
+            comment: "on"
+          - name: macOS
+            runner: macos-26-intel
+            comment: "off"
+          - name: Windows
+            runner: windows-2025
+            comment: "off"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout the server
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Freshboot/Freshboot
+          path: freshboot
+          persist-credentials: false
+
+      - name: Setup Node for the server
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: freshboot/go/go.mod
+          cache: false
+
+      - name: Install the server
+        working-directory: freshboot
+        run: |
+          npm ci --ignore-scripts
+          node scripts/build-go.mjs freshboot-host
+
+      - name: Start the server
+        id: server
+        run: node scripts/test-server.mjs start freshboot
+
+      - name: Make builds
+        shell: bash
+        run: |
+          fixtures=freshboot/src/backend/tests/apps/fixtures/files
+          mkdir -p build/good build/broken
+          cp "$fixtures/hello.deb" "$fixtures/hello-setup.exe" build/good/
+          cp "$fixtures/hello.deb" build/broken/hello-no-window.deb
+
+      - name: Make a link
+        id: link
+        uses: ./
+        with:
+          url: ${{ steps.server.outputs.url }}
+          token: ${{ steps.server.outputs.token }}
+          files: build/good/*
+          systems: windows-11, debian-13
+          comment: ${{ matrix.comment }}
+
+      - name: Open the link
+        env:
+          LINK: ${{ steps.link.outputs.share-url }}
+        shell: bash
+        run: node scripts/test-server.mjs open "$LINK"
+
+      - name: Test an app that opens
+        id: good
+        uses: ./
+        with:
+          url: ${{ steps.server.outputs.url }}
+          token: ${{ steps.server.outputs.token }}
+          files: |
+            build/good/*.deb
+            build/good/*.exe
+          systems: windows-11, debian-13
+          mode: test
+          comment: ${{ matrix.comment }}
+
+      - name: Test an app that does not open
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          url: ${{ steps.server.outputs.url }}
+          token: ${{ steps.server.outputs.token }}
+          files: build/broken/*
+          systems: debian-13
+          mode: test
+          comment: "off"
+
+      - name: Use a server that is not there
+        id: nowhere
+        continue-on-error: true
+        uses: ./
+        with:
+          url: http://127.0.0.1:9999
+          token: ${{ steps.server.outputs.token }}
+          files: build/good/*
+          systems: debian-13
+          comment: "off"
+
+      - name: Check how they ended
+        env:
+          GOOD: ${{ steps.good.outputs.outcome }}
+          RESULTS: ${{ steps.good.outputs.results }}
+          BROKEN: ${{ steps.broken.outcome }}
+          BROKEN_OUTCOME: ${{ steps.broken.outputs.outcome }}
+          NOWHERE: ${{ steps.nowhere.outcome }}
+        shell: bash
+        run: |
+          echo "$RESULTS"
+          test "$GOOD" = opened
+          test "$BROKEN" = failure
+          test "$BROKEN_OUTCOME" = not_opened
+          test "$NOWHERE" = failure
+
+      - name: Logs of the server
+        if: failure()
+        shell: bash
+        run: tail -n 100 "$RUNNER_TEMP"/freshboot-*.log
+
+  workflow-lint:
+    name: Workflow lint
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: actionlint
+        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+
+      - name: zizmor
+        uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.32.0
+          advanced-security: false
+          annotations: true
+          min-severity: high

@@ -1,0 +1,39 @@
+version: 2
+updates:
+  # npm waits 7 days after a release. Minor and patch updates come as one
+  # weekly PR, each major as its own PR. Security updates skip the wait. A new
+  # esbuild changes dist/, so build it on the PR's branch.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        update-types:
+          - minor
+          - patch
+    # The types follow the Node the action runs on.
+    ignore:
+      - dependency-name: "@types/node"
+        update-types:
+          - version-update:semver-major
+    commit-message:
+      prefix: chore
+
+  # Keeps the SHA pinned actions current. The cooldown skips releases younger
+  # than a week.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+    commit-message:
+      prefix: chore
