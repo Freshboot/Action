@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           package-manager-cache: false
@@ -58,7 +58,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: ".nvmrc"
           package-manager-cache: false
@@ -67,7 +67,8 @@ jobs:
       - run: npm test
 
   # The action itself against a real server with the fake host, on the job's own
-  # runner. Only Linux writes the comment, so the three don't take turns at it.
+  # runner. The server is gone when the job ends and its links with it, so the
+  # pull request comment is only written from a branch named try-comment/...
   action:
     name: Action on ${{ matrix.name }}
     strategy:
@@ -76,15 +77,15 @@ jobs:
         include:
           - name: Linux
             runner: ubuntu-24.04
-            comment: "on"
           - name: macOS
             runner: macos-26-intel
-            comment: "off"
           - name: Windows
             runner: windows-2025
-            comment: "off"
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
+    env:
+      # Only from Linux, so the three don't take turns at it.
+      COMMENT: ${{ matrix.name == 'Linux' && startsWith(github.head_ref, 'try-comment/') && 'on' || 'off' }}
     permissions:
       contents: read
       pull-requests: write # the comment on a pull request
@@ -102,7 +103,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node for the server
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
           package-manager-cache: false
@@ -140,7 +141,7 @@ jobs:
           token: ${{ steps.server.outputs.token }}
           files: build/good/*
           systems: windows-11, debian-13
-          comment: ${{ matrix.comment }}
+          comment: ${{ env.COMMENT }}
 
       - name: Open the link
         env:
@@ -160,7 +161,7 @@ jobs:
             ${{ runner.temp }}/handed/*.exe
           systems: windows-11, debian-13
           mode: test
-          comment: ${{ matrix.comment }}
+          comment: ${{ env.COMMENT }}
 
       - name: Test an app that does not open
         id: broken
@@ -217,7 +218,7 @@ jobs:
           persist-credentials: false
 
       - name: actionlint
-        uses: raven-actions/actionlint@3d39aea434753780c3b3d4a1a31c854b4dbf49d7 # v2.2.0
+        uses: raven-actions/actionlint@b2c081142d48083ced1b35912160cab58b91b816 # v2.3.0
 
       - name: zizmor
         uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
