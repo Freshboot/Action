@@ -18,16 +18,16 @@
 
 ## Overview
 
-This action takes the files your workflow built, sends them to your [Freshboot](https://github.com/Freshboot/Freshboot) server and puts a link on the pull request. Click it and you get clean Windows, Linux or Android machines in your browser with the app installed. It can also open the machines right away and fail the job if the app doesn't open.
+Sends the files your workflow built to your [Freshboot](https://github.com/Freshboot/Freshboot) server and puts a link on the pull request. The link opens clean Windows, Linux or Android machines with the app installed. In test mode the job also fails if the app doesn't open.
 
-You need a Freshboot server, 0.1.0 or newer. Both are pretty new so please tell us what breaks.
+Needs a Freshboot server, 0.1.0 or newer.
 
 <br />
 
 ## Setup
 
-1. Make an API key on your server under Settings, API keys. The member role is enough.
-2. In your repo, save the server address as the variable `FRESHBOOT_URL` and the key as the secret `FRESHBOOT_TOKEN`.
+1. Make an API key with the member role under Settings, API keys.
+2. In your repo, set the variable `FRESHBOOT_URL` to the server address and the secret `FRESHBOOT_TOKEN` to the key.
 3. Add the step after your build:
 
 ```yaml
@@ -59,17 +59,17 @@ jobs:
           systems: windows-11, debian-13
 ```
 
-You get one comment on the pull request with the link. When you push again it edits that comment, it doesn't spam a new one.
+The pull request gets one comment with the link, and new pushes update it.
 
-This only works for branches in your own repo. For [pull requests from forks](#pull-requests-from-forks) you need a second workflow.
+This only works for branches in your own repo, [forks](#pull-requests-from-forks) need a second workflow.
 
 <br />
 
 ## Modes
 
-`mode: link` (the default) just adds the build and makes a link, nothing opens until somebody clicks it.
+`mode: link` is the default. It adds the build and makes a link, nothing opens until it's clicked.
 
-`mode: test` opens the machines right now, waits, and fails the job if the app doesn't open on one of them. The comment and job summary show a table with every system, what happened and links to screenshots.
+`mode: test` opens the machines right away and fails the job if the app doesn't open. The comment and job summary show the result of each system with screenshots.
 
 ```yaml
 - uses: Freshboot/Action@v1
@@ -105,7 +105,7 @@ This only works for branches in your own repo. For [pull requests from forks](#p
 | `link-days`    | `14`                | Days the link works. The server may allow fewer                                                  |
 | `github-token` | the job's token     | Only for the comment. It needs `pull-requests: write`                                            |
 
-Files need to be in the workspace or in `runner.temp`. Every system gets whichever file fits it, and the job fails if a system has none.
+Files must be in the workspace or `runner.temp`. Each system takes the file that fits it, and the job fails if one has none.
 
 ## Outputs
 
@@ -121,29 +121,29 @@ Files need to be in the workspace or in `runner.temp`. Every system gets whichev
 
 ## Who Can Open the Link
 
-Normally you have to sign in to your server to use the link, so only your people can. Screenshot and test links always need that.
+By default you need to sign in to your server. Screenshot and test links always need that.
 
-If you set `anyone: true`, anybody with the link can use it. On a public repo that's everyone who can see the pull request, the job summary or the log. They get machines on your server running your build, those count against the limits of whoever's key it is, and only 5 run at once per link (more if you ask for more systems). The machines can't get to your server or private network, but they can use your internet, so think about `network: off`.
+With `anyone: true` anybody with the link can use it, which on a public repo means everyone who can read the pull request. Their machines run your build on your server, count against the key's account, and at most 5 run at once per link (more if you list more systems). They can't reach your server or private network but they can use your internet, see `network: off`.
 
-An admin also has to turn on People without an account and New machines for anyone, under Settings, Server.
+An admin has to turn on People without an account and New machines for anyone under Settings, Server.
 
 <br />
 
 ## Old Builds
 
-The server only keeps the newest build of each pull request, and deletes it 14 days after the last push. Links to deleted builds stop working. Admins can change the number of days under Settings, Limits. You don't need a GitHub App or webhook.
+Only the newest build of each pull request is kept, and it's deleted 14 days after the last push (change it under Settings, Limits). No GitHub App or webhook needed.
 
 <br />
 
 ## Reaching Your Server
 
-The runner has to be able to reach your server. If it can't, the job says `Can't reach the Freshboot server` and why. Pick one of these:
+The runner has to reach your server, otherwise the job says `Can't reach the Freshboot server` and why. Options:
 
-Public address. Put Freshboot behind a reverse proxy with HTTPS. Easiest one, and the link works from anywhere.
+Public address: put Freshboot behind a reverse proxy with HTTPS. Easiest, and links work from anywhere.
 
-Runner in your network. Use `runs-on: self-hosted`. On a public repo don't ever let a self hosted runner run `pull_request` jobs, anyone can send code to them. The [second workflow for forks](#pull-requests-from-forks) doesn't run anything from the pull request so that one is safe.
+Self hosted runner: `runs-on: self-hosted`. Never run `pull_request` jobs on one in a public repo, anyone can send code to it. The [fork workflow](#pull-requests-from-forks) is safe since it runs nothing from the pull request.
 
-Tailscale. Connect the job to your network first with [Tailscale's action](https://github.com/tailscale/github-action):
+Tailscale: connect first with [Tailscale's action](https://github.com/tailscale/github-action):
 
 ```yaml
 - uses: tailscale/github-action@v4
@@ -161,21 +161,19 @@ Tailscale. Connect the job to your network first with [Tailscale's action](https
     systems: debian-13
 ```
 
-Then only people on your network can open the link.
+Links then only work for people on your network.
 
-Set your server's public address under Settings, Server, the links in the comment use it.
-
-If you made your own certificate, set `NODE_EXTRA_CA_CERTS` on the step to the certificate file.
+Set the server's public address under Settings, Server so the links in comments are right. For a self signed certificate set `NODE_EXTRA_CA_CERTS` on the step to the certificate file.
 
 <br />
 
 ## Pull Requests From Forks
 
-A pull request from a fork doesn't get secrets, so it can't send anything to your server. That's on purpose, it's running code some stranger wrote.
+Fork pull requests don't get secrets, so they can't send anything to your server.
 
-Don't fix that with `pull_request_target` and checking out the pull request. That event has your secrets and a token that can write to your repo, and building runs whatever the pull request put in its scripts, packages and settings. They could take everything.
+Don't work around it with `pull_request_target` and a checkout of the pull request. That gives a stranger's code your secrets and write access to your repo.
 
-Use two workflows instead. The first one builds with no permissions and saves the files. The second runs from your default branch after that, has the secret, and just moves the files to your server.
+Use two workflows: one builds with no permissions, the other runs from your default branch with the secret and only uploads the files.
 
 `.github/workflows/build.yml`:
 
@@ -260,20 +258,20 @@ jobs:
           systems: windows-11, debian-13
 ```
 
-Why this is safe:
+Why it's safe:
 
-- The second workflow never checks out anything and doesn't run anything from the files. Keep it like that.
-- App name and systems are written in your workflow, not read from the files.
-- PR number, branch, commit and author come from GitHub, not the artifact. The action finds the pull request itself and does nothing if there's already a newer commit.
-- The files do run on your machines, but those can't reach your server or network. Anyone who can open a pull request can make your server run them, within the limits of the key's account.
+- The second workflow has no checkout and runs nothing from the files. Keep it that way.
+- App name and systems come from your workflow, not the files.
+- PR number, branch, commit and author come from GitHub. The action finds the pull request itself and skips it if there's a newer commit.
+- The files do run on your machines, which can't reach your server or network. Anyone who can open a pull request can make your server run them, within the key's limits.
 
 <br />
 
 ## Other CI
 
-The `freshboot` command line tool does the same thing in any CI. Your server has it at `/downloads` for Linux, macOS and Windows, so the version always matches. It reads `FRESHBOOT_URL` and `FRESHBOOT_TOKEN`, only exits with 0 if every machine opened the app, and writes JUnit results. With `--repo` and `--pull-request` only the newest build of each merge request is kept.
+The `freshboot` CLI does the same from any CI. Download it from your server at `/downloads` so the version matches. It reads `FRESHBOOT_URL` and `FRESHBOOT_TOKEN`, exits 0 only if every machine opened the app, and writes JUnit results. `--repo` and `--pull-request` keep only the newest build per merge request.
 
-GitLab CI, put `FRESHBOOT_URL` and `FRESHBOOT_TOKEN` in as masked variables. Merge requests from forks don't get protected variables.
+GitLab CI, with `FRESHBOOT_URL` and `FRESHBOOT_TOKEN` as masked variables (fork merge requests don't get protected ones):
 
 ```yaml
 freshboot:
@@ -296,7 +294,7 @@ freshboot:
       junit: freshboot.xml
 ```
 
-Forgejo Actions, if you built a `dist` folder earlier in the job:
+Forgejo Actions, with `dist` built earlier in the job:
 
 ```yaml
 - name: Test on clean machines
@@ -313,7 +311,7 @@ Forgejo Actions, if you built a `dist` folder earlier in the job:
       --repo "$REPO" --pull-request "$NUMBER" --commit "$COMMIT"
 ```
 
-Jenkins multibranch pipeline, save the key as a secret text credential:
+Jenkins multibranch pipeline, key saved as a secret text credential:
 
 ```groovy
 pipeline {
@@ -344,22 +342,23 @@ pipeline {
 }
 ```
 
-On Windows runners download `freshboot-windows-amd64.exe`, on Mac `freshboot-darwin-arm64`. If you just want a link and no test, add the build with `freshboot push dist/app.deb --json` and pass its id to `freshboot share <id> --on debian-13`.
+Windows runners use `freshboot-windows-amd64.exe`, Macs `freshboot-darwin-arm64`. For just a link, run `freshboot push dist/app.deb --json` then `freshboot share <id> --on debian-13`.
 
 <br />
 
 ## Development
 
-Run `npm ci`, then `npm run type-check`, `npm test` and `npm run build`. `dist/` is committed because GitHub runs it as is, CI checks it matches `src/`.
+`npm ci`, `npm run type-check`, `npm test`, `npm run build`. Commit `dist/`, CI checks it matches `src/`.
 
 <br />
 
 ## Support
 
-See [SUPPORT.md](https://github.com/Freshboot/.github/blob/main/SUPPORT.md). Security problems go to us privately, see [SECURITY.md](https://github.com/Freshboot/.github/blob/main/SECURITY.md).
+- [Support](https://github.com/Freshboot/.github/blob/main/SUPPORT.md)
+- [Security reports](https://github.com/Freshboot/.github/blob/main/SECURITY.md)
 
 <br />
 
 ## License
 
-Apache 2.0, see [LICENSE](LICENSE).
+Apache License 2.0. See [LICENSE](LICENSE).
