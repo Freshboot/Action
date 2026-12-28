@@ -9,6 +9,7 @@
 <p>
   <a href="https://github.com/Freshboot/Action/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/Freshboot/Action/ci.yml?branch=main&style=flat&label=CI&labelColor=1a1a1a" /></a>
   <img alt="Stars" src="https://img.shields.io/github/stars/Freshboot/Action?style=flat&label=Stars&color=3574f0&labelColor=1a1a1a" />
+  <img alt="License" src="https://img.shields.io/github/license/Freshboot/Action?style=flat&label=License&color=3574f0&labelColor=1a1a1a" />
 </p>
 
 </div>
@@ -19,7 +20,7 @@
 
 This GitHub Action sends the files your workflow built to your [Freshboot](https://github.com/Freshboot/Freshboot) server and puts a link on the pull request. Whoever clicks it gets clean Windows, Linux or Android machines with the app installed, in their browser. It can also open the machines right away and fail the job when the app does not open.
 
-Freshboot is in early development. There is no release yet, so `@v1` does not exist yet either.
+It needs a Freshboot server, version 0.1.0 or newer. Both are young, so please report what breaks.
 
 <br />
 
