@@ -1,0 +1,43 @@
+# Takes the files the Build workflow made and puts a link on the pull request.
+# It has the secret, so it never checks out or runs anything of the pull request.
+name: Freshboot
+
+# It runs from the default branch, so a pull request can't change it.
+on: # zizmor: ignore[dangerous-triggers] nothing from the run is executed
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+
+permissions: {}
+
+# A newer push of the same pull request stops the run for the older one.
+concurrency:
+  group: freshboot-${{ github.event.workflow_run.head_repository.full_name }}-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  open:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read # to take the files of the other run
+      pull-requests: write # to write the comment
+    steps:
+      # Outside the workspace, the files are only data here.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: ${{ runner.temp }}/build
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - uses: Freshboot/Action@v1 # zizmor: ignore[unpinned-uses] or pin a commit
+        with:
+          url: ${{ vars.FRESHBOOT_URL }}
+          token: ${{ secrets.FRESHBOOT_TOKEN }}
+          files: |
+            ${{ runner.temp }}/build/*.exe
+            ${{ runner.temp }}/build/*.deb
+          # Write the name here. Without it the repository's name is used.
+          app: my-app
+          systems: windows-11, debian-13
