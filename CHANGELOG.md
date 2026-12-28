@@ -9,3 +9,4 @@
 - One comment on the pull request that is updated on every push, a job summary and outputs
 - Pull requests from forks with a second workflow that never runs their code
 - Examples for GitLab CI, Forgejo Actions and Jenkins with the command line tool
+<!-- a throwaway line to try the comment -->
