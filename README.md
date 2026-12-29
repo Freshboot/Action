@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/Freshboot/Freshboot/main/public/icon.svg" width="120" height="120" alt="Freshboot Logo" />
+<img src="https://raw.githubusercontent.com/Freshboot/Freshboot/main/public/icon.svg" width="120" alt="Freshboot Logo" />
 
 <h1>Freshboot Action</h1>
 
