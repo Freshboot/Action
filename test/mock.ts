@@ -5,6 +5,7 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { after } from "node:test";
 
 export interface Asked {
   method: string;
@@ -72,5 +73,16 @@ export async function closed() {
   return server.url;
 }
 
-export const folder = () =>
-  fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-action-")));
+const folders: string[] = [];
+after(() => {
+  for (const one of folders) fs.rmSync(one, { recursive: true, force: true });
+});
+
+/** An empty folder that is gone after the tests. */
+export function folder() {
+  const made = fs.realpathSync(
+    fs.mkdtempSync(path.join(os.tmpdir(), "freshboot-action-")),
+  );
+  folders.push(made);
+  return made;
+}
